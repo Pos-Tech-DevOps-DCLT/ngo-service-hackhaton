@@ -1,0 +1,54 @@
+name: ci-cd
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Syntax check
+        run: python -m py_compile app.py
+
+  build-deploy:
+    needs: test
+    permissions:
+      contents: read
+      id-token: write
+    uses: Pos-Tech-DevOps-DCLT/infra-hackhaton/.github/workflows/service-build-deploy.yml@main
+    with:
+      service-name: ngo-service
+      dockerfile: templates/Docker/python/Dockerfile
+      infra-ref: main
+      build-args: |
+        APP_MODULE=app:app
+        PORT=8081
+      deploy: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      aws-region: us-east-2
+      ecr-prefix: solidarytech-prod
+      # ---- Quality / security gates ----
+      python-version: "3.11"
+      require-tests: true
+      trivy-fail-on: CRITICAL,HIGH
+      fail-on-vulnerabilities: true
+      sast-fail-on: HIGH
+      sast-min-confidence: MEDIUM
+    secrets:
+      aws-role-arn: ${{ secrets.AWS_ROLE_ARN }}
+      infra-token: ${{ secrets.INFRA_REPO_TOKEN }}

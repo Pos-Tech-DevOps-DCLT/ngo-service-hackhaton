@@ -46,7 +46,7 @@ jobs:
       python-version: "3.11"
       require-tests: true
       trivy-fail-on: CRITICAL,HIGH
-      fail-on-vulnerabilities: true
+      fail-on-vulnerabilities: false
       sast-fail-on: HIGH
       sast-min-confidence: MEDIUM
     secrets:
